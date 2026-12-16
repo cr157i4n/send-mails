@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Envío masivo de correos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500&display=swap">
+<style>
+  /* shadcn/ui-style tokens (zinc + blue theme) */
+  :root {
+    --background: #ffffff; --foreground: #09090b;
+    --card: #ffffff; --muted: #f4f4f5; --muted-fg: #71717a; --accent: #f4f4f5;
+    --border: #e4e4e7; --input: #e4e4e7;
+    --primary: #2563eb; --primary-h: #1d4ed8; --primary-fg: #ffffff;
+    --ring: rgba(37, 99, 235, .35);
+    --destructive: #dc2626; --ok: #16a34a; --warn: #d97706;
+    --radius: 8px;
+    --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, .05);
+    --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, .06), 0 1px 2px -1px rgba(0, 0, 0, .06);
+    --mono: "Geist Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+    /* aliases used by the rest of the document */
+    --text: var(--foreground); --muted-text: var(--muted-fg); --subtle: #a1a1aa; --soft: #fafafa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Geist", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #fafafa; color: var(--foreground); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  svg { width: 16px; height: 16px; flex-shrink: 0; }
+  ::selection { background: rgba(37, 99, 235, .18); }
+
+  /* ---------- Header ---------- */
+  header { background: rgba(255, 255, 255, .85); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+  .header-in { max-width: 1240px; margin: 0 auto; padding: 0 24px; height: 60px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .logo { width: 32px; height: 32px; border-radius: var(--radius); background: var(--primary); color: var(--primary-fg); display: grid; place-items: center; }
+  .logo svg { width: 16px; height: 16px; }
+  .brand h1 { font-size: 15px; margin: 0; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
+  .brand p { margin: 0; font-size: 12px; color: var(--muted-fg); }
+  .chip { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted-fg); }
+  .chip b { color: var(--foreground); font-weight: 500; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--subtle); display: inline-block; }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 0 3px #dcfce7; }
+  .dot.err { background: var(--destructive); box-shadow: 0 0 0 3px #fee2e2; }
+  .dot.warn { background: var(--warn); box-shadow: 0 0 0 3px #fef3c7; }
+
+  /* ---------- Layout ---------- */
+  main { max-width: 1240px; margin: 28px auto 56px; padding: 0 24px; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 24px; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+  .side { position: sticky; top: 88px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } .side { position: static; } }
+
+  /* Card */
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-xs); }
+  .card-h { padding: 24px 24px 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .card-b { padding: 20px 24px 24px; }
+  .title { display: flex; align-items: flex-start; gap: 12px; }
+  .step { width: 28px; height: 28px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--background); color: var(--foreground); display: grid; place-items: center; font-weight: 600; font-size: 12px; box-shadow: var(--shadow-xs); flex-shrink: 0; }
+  .step svg { width: 14px !important; height: 14px !important; }
+  .title h2 { font-size: 16px; margin: 0; font-weight: 600; line-height: 1.2; letter-spacing: -.01em; }
+  .title p { margin: 4px 0 0; font-size: 13px; color: var(--muted-fg); }
+
+  /* ---------- Forms ---------- */
+  label, .label { display: block; font-weight: 500; font-size: 13px; line-height: 1; color: var(--foreground); margin: 20px 0 8px; }
+  label:first-child { margin-top: 0; }
+  input[type=text], input[type=email], input[type=search], textarea { width: 100%; height: 36px; padding: 4px 12px; border: 1px solid var(--input); border-radius: var(--radius); font: inherit; font-size: 14px; background: transparent; color: var(--foreground); box-shadow: var(--shadow-xs); transition: border-color .15s, box-shadow .15s; }
+  textarea { height: auto; padding: 8px 12px; resize: vertical; min-height: 90px; line-height: 1.6; }
+  input::placeholder, textarea::placeholder { color: var(--muted-fg); }
+  input:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--ring); }
+  .hint { font-size: 13px; color: var(--muted-fg); margin-top: 8px; }
+  code { font-family: var(--mono); background: var(--muted); padding: 2px 5px; border-radius: 4px; font-size: 12px; font-weight: 500; }
+
+  /* Rich text editor */
+  .editor { border: 1px solid var(--input); border-radius: var(--radius); background: var(--background); box-shadow: var(--shadow-xs); transition: border-color .15s, box-shadow .15s; }
+  .editor:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--ring); }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; padding: 4px; border-bottom: 1px solid var(--border); border-radius: var(--radius) var(--radius) 0 0; }
+  .toolbar button { border: none; background: none; box-shadow: none; padding: 0; border-radius: 6px; color: var(--foreground); width: 30px; height: 30px; }
+  .toolbar button:hover { background: var(--accent); }
+  .toolbar button.on { background: var(--muted); color: var(--foreground); box-shadow: inset 0 0 0 1px var(--border); }
+  .toolbar .sep { width: 1px; height: 18px; background: var(--border); margin: 0 3px; }
+  .toolbar select { font: inherit; font-size: 13px; font-weight: 500; border: none; background: none; border-radius: 6px; padding: 0 6px; color: var(--foreground); cursor: pointer; height: 32px; }
+  .toolbar select:hover { background: var(--accent); }
+  .toolbar select:focus { outline: none; box-shadow: 0 0 0 2px var(--ring); }
+  .toolbar .color { margin: 0; position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 14px; line-height: 1; color: var(--foreground); }
+  .toolbar .color:hover { background: var(--accent); }
+  .toolbar .color input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; border: none; padding: 0; box-shadow: none; }
+  .toolbar .color i { display: block; width: 14px; height: 3px; border-radius: 2px; margin-top: 2px; }
+  .content { min-height: 220px; max-height: 480px; overflow: auto; padding: 12px 14px; outline: none; font-family: Arial, Helvetica, sans-serif; font-size: 15px; line-height: 1.5; color: #222; word-break: break-word; }
+  .content.is-empty::before { content: attr(data-placeholder); color: var(--muted-fg); pointer-events: none; position: absolute; white-space: pre-line; }
+  .content h1 { font-size: 26px; margin: .4em 0; } .content h2 { font-size: 21px; margin: .4em 0; } .content h3 { font-size: 17px; margin: .4em 0; }
+  .content p { margin: 0 0 .8em; } .content ul, .content ol { margin: .4em 0; padding-left: 1.6em; }
+  .content blockquote, .mail-body blockquote { margin: .5em 0; padding-left: 12px; border-left: 3px solid var(--border); color: #555; }
+  .content a, .mail-body a { color: #2563eb; }
+  .mail-body h1 { font-size: 24px; margin: .4em 0; } .mail-body h2 { font-size: 20px; margin: .4em 0; } .mail-body h3 { font-size: 16px; margin: .4em 0; }
+  .mail-body ul, .mail-body ol { margin: .4em 0; padding-left: 1.6em; }
+  .vars { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
+  .var { font-family: var(--mono); font-size: 12px; font-weight: 500; background: var(--background); color: var(--foreground); border: 1px solid var(--border); padding: 2px 8px; border-radius: 6px; cursor: pointer; box-shadow: var(--shadow-xs); transition: background .15s; }
+  .var:hover { background: var(--accent); }
+
+  /* Button */
+  button { font: inherit; font-size: 14px; font-weight: 500; height: 36px; border: 1px solid var(--input); background: var(--background); color: var(--foreground); padding: 0 16px; border-radius: var(--radius); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; box-shadow: var(--shadow-xs); transition: background .15s, color .15s, border-color .15s, box-shadow .15s; }
+  button:hover { background: var(--accent); }
+  button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ring); }
+  button.primary { background: var(--primary); color: var(--primary-fg); border-color: transparent; }
+  button.primary:hover { background: var(--primary-h); }
+  button.big { width: 100%; height: 40px; }
+  button.ghost { border-color: transparent; background: none; box-shadow: none; color: var(--foreground); }
+  button.ghost:hover { background: var(--accent); }
+  button.danger { color: var(--destructive); }
+  button.danger:hover { background: #fef2f2; }
+  button.big.danger { background: var(--destructive); color: #fff; border-color: transparent; }
+  button.big.danger:hover { background: #b91c1c; }
+  button.sm { height: 32px; padding: 0 12px; font-size: 13px; gap: 6px; border-radius: 6px; }
+  button.sm svg { width: 14px !important; height: 14px !important; }
+  button:disabled { opacity: .5; pointer-events: none; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row > input { flex: 1; min-width: 150px; }
+
+  /* Toggle group (image position) */
+  .seg { display: inline-flex; background: var(--muted); border-radius: var(--radius); padding: 3px; gap: 2px; flex-wrap: wrap; }
+  .seg input { display: none; }
+  .seg label { margin: 0; height: 30px; padding: 0 12px; border-radius: 6px; font-weight: 500; font-size: 13px; line-height: 1; color: var(--muted-fg); cursor: pointer; display: flex; align-items: center; gap: 6px; transition: color .15s; }
+  .seg label:hover { color: var(--foreground); }
+  .seg label svg { width: 14px; height: 14px; }
+  .seg input:checked + label { background: var(--background); color: var(--foreground); box-shadow: var(--shadow-sm); }
+
+  /* Dropzones */
+  .drop { border: 1px dashed var(--input); border-radius: var(--radius); padding: 28px 20px; text-align: center; color: var(--muted-fg); cursor: pointer; transition: background .15s, border-color .15s; font-size: 14px; }
+  .drop:hover, .drop.over { border-color: var(--primary); background: #f8fafc; }
+  .drop input { display: none; }
+  .drop .ico { width: 40px; height: 40px; margin: 0 auto 12px; border-radius: 50%; background: var(--muted); display: grid; place-items: center; color: var(--foreground); }
+  .drop .ico svg { width: 18px; height: 18px; }
+  .drop b { color: var(--foreground); font-weight: 500; }
+  .drop small { display: block; font-size: 12px; color: var(--muted-fg); margin-top: 4px; }
+  .img-prev { display: none; align-items: center; gap: 14px; border: 1px solid var(--border); border-radius: var(--radius); padding: 8px; }
+  .img-prev img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); }
+  .img-prev .meta { flex: 1; min-width: 0; }
+  .img-prev .meta div { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .img-prev .meta span { font-size: 13px; color: var(--muted-fg); }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 2px; background: var(--muted); padding: 3px; border-radius: var(--radius); margin-bottom: 20px; height: 36px; }
+  .tabs button { flex: 1; height: 100%; border: none; background: none; box-shadow: none; padding: 0 12px; color: var(--muted-fg); border-radius: 6px; font-size: 13px; }
+  .tabs button:hover { color: var(--foreground); background: none; }
+  .tabs button.active { background: var(--background); color: var(--foreground); box-shadow: var(--shadow-sm); }
+  .tab { display: none; } .tab.active { display: block; }
+
+  /* List / Table */
+  .list-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 24px; margin-bottom: 10px; flex-wrap: wrap; }
+  .list-h h3 { margin: 0; font-size: 14px; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+  .pill { background: var(--muted); color: var(--foreground); font-size: 12px; padding: 1px 8px; border-radius: 6px; font-weight: 600; border: 1px solid transparent; }
+  .pill.warn { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+  .search { position: relative; }
+  .search input { height: 32px; padding: 0 10px 0 32px; font-size: 13px; width: 200px; }
+  .search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; color: var(--muted-fg); }
+  .list { max-height: 320px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tbody tr { transition: background .1s; }
+  tbody tr:hover { background: rgba(244, 244, 245, .5); }
+  th { background: var(--background); position: sticky; top: 0; height: 40px; font-weight: 500; font-size: 13px; color: var(--muted-fg); z-index: 1; }
+  .who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .avatar { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 500; color: var(--foreground); background: var(--muted) !important; flex-shrink: 0; }
+  .who .em { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  td.name { cursor: text; }
+  td.name:hover { background: var(--accent); }
+  td.name:focus { background: var(--background); outline: none; box-shadow: inset 0 0 0 2px var(--ring); }
+  td.name.missing { color: var(--muted-fg); font-style: italic; }
+  td.x { width: 44px; text-align: center; }
+  td.x button { border: none; background: none; box-shadow: none; color: var(--muted-fg); padding: 0; width: 28px; height: 28px; border-radius: 6px; }
+  td.x button:hover { color: var(--destructive); background: #fef2f2; }
+  td.x svg { width: 14px; height: 14px; }
+  .empty { padding: 40px 20px; text-align: center; color: var(--muted-fg); font-size: 14px; }
+  .empty svg { width: 28px; height: 28px; color: var(--subtle); display: block; margin: 0 auto 10px; }
+
+  /* Alert */
+  .msg { font-size: 14px; margin-top: 14px; padding: 12px 16px; border-radius: var(--radius); display: none; align-items: center; gap: 8px; border: 1px solid var(--border); background: var(--background); }
+  .msg.ok { display: flex; color: #15803d; border-color: #bbf7d0; background: #f0fdf4; }
+  .msg.err { display: flex; color: var(--destructive); border-color: #fecaca; background: #fef2f2; }
+  .banner { grid-column: 1 / -1; display: none; gap: 12px; align-items: flex-start; background: var(--background); border: 1px solid var(--border); padding: 14px 16px; border-radius: var(--radius); font-size: 14px; color: var(--muted-fg); box-shadow: var(--shadow-xs); }
+  .banner b { color: var(--foreground); font-weight: 600; }
+  .banner svg { color: var(--warn); margin-top: 2px; }
+
+  /* ---------- Email preview ---------- */
+  .mail { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: #fff; }
+  .mail-top { border-bottom: 1px solid var(--border); padding: 14px 16px; font-size: 13px; background: var(--soft); }
+  .mail-top .subj { font-size: 15px; font-weight: 600; margin-bottom: 12px; word-break: break-word; letter-spacing: -.01em; }
+  .mail-top .from { display: flex; gap: 10px; align-items: center; }
+  .mail-top .from .avatar { width: 32px; height: 32px; background: var(--primary) !important; color: var(--primary-fg); }
+  .mail-top .from b { font-weight: 500; }
+  .mail-top .from span { color: var(--muted-fg); }
+  .mail-body { padding: 16px; font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.55; color: #222; max-height: 380px; overflow: auto; word-break: break-word; }
+  .mail-body img { max-width: 100%; display: block; margin: 12px 0; border-radius: 4px; }
+  .mail-body .ph { color: var(--muted-fg); font-style: italic; }
+  .attach { margin: 0 16px 16px; display: none; align-items: center; gap: 10px; border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; font-size: 13px; }
+  .attach img { width: 36px; height: 36px; object-fit: cover; border-radius: 4px; }
+  .prev-nav { display: flex; align-items: center; gap: 2px; font-size: 13px; color: var(--muted-fg); font-variant-numeric: tabular-nums; }
+  .prev-nav button { width: 32px; padding: 0; }
+
+  /* ---------- Send panel ---------- */
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 20px; }
+  .tile { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; }
+  .tile span { display: block; font-size: 12px; color: var(--muted-fg); font-weight: 500; }
+  .tile b { display: block; font-size: 24px; font-weight: 700; letter-spacing: -.02em; line-height: 1.3; font-variant-numeric: tabular-nums; }
+  .tile.ok b { color: var(--ok); } .tile.err b { color: var(--destructive); }
+  .progress { height: 8px; background: rgba(37, 99, 235, .15); border-radius: 99px; overflow: hidden; margin: 0 0 8px; }
+  .progress div { height: 100%; width: 0; background: var(--primary); border-radius: 99px; transition: width .4s; }
+  .prog-meta { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted-fg); margin-bottom: 16px; font-variant-numeric: tabular-nums; }
+
+  /* Badge */
+  .badge { font-size: 12px; padding: 2px 8px; border-radius: 6px; font-weight: 500; white-space: nowrap; display: inline-flex; align-items: center; border: 1px solid transparent; text-transform: capitalize; }
+  .b-pendiente { background: var(--muted); color: var(--muted-fg); }
+  .b-enviando { background: #eff6ff; color: var(--primary); border-color: #bfdbfe; }
+  .b-enviado { background: #f0fdf4; color: #15803d; border-color: #bbf7d0; }
+  .b-error { background: #fef2f2; color: var(--destructive); border-color: #fecaca; }
+  .b-cancelado { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+  .err-text { color: var(--destructive); font-size: 13px; }
+  #jobCard { display: none; }
+  .spin { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+  <symbol id="i-img" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M1 21v-1a6 6 0 0 1 12 0v1M16 3.5a4 4 0 0 1 0 9M23 21v-1a6 6 0 0 0-4-5.6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-retry" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/></symbol>
+  <symbol id="i-bold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h8a4 4 0 0 1 0 8H6zM6 12h9a4 4 0 0 1 0 8H6z"/></symbol>
+  <symbol id="i-italic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 4h-9M14 20H5M15 4 9 20"/></symbol>
+  <symbol id="i-underline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v6a6 6 0 0 0 12 0V4M4 21h16"/></symbol>
+  <symbol id="i-strike" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4H9a3 3 0 0 0-2.8 4M14 12a4 4 0 0 1 0 8H6M4 12h16"/></symbol>
+  <symbol id="i-marker" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11-6 6v3h9l3-3M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></symbol>
+  <symbol id="i-al-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h12M3 18h16"/></symbol>
+  <symbol id="i-al-center" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M6 12h12M4 18h16"/></symbol>
+  <symbol id="i-al-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M9 12h12M5 18h16"/></symbol>
+  <symbol id="i-al-justify" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+  <symbol id="i-ul" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+  <symbol id="i-ol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+  <symbol id="i-hr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h18"/></symbol>
+  <symbol id="i-clear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3M9 20h6M12 4v16M3 3l18 18"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 15-6.7L21 13"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="1"/></symbol>
+</svg>
+
+<header>
+  <div class="header-in">
+    <div class="brand">
+      <div class="logo"><svg><use href="#i-send"/></svg></div>
+      <div><h1>Envío masivo</h1><p>Un mensaje con imagen para todos tus contactos</p></div>
+    </div>
+    <div class="chip">
+      <span class="dot" id="smtpDot"></span><span id="smtpText">Comprobando SMTP…</span>
+      <button class="sm" id="btnVerify">Probar conexión</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="banner" id="testBanner">
+    <svg><use href="#i-alert"/></svg>
+    <div><b>Modo prueba:</b> no hay servidor SMTP configurado, así que los correos se simulan y no llegan a nadie.
+    Copia <code>.env.example</code> como <code>.env</code>, completa tus datos SMTP y reinicia la app.</div>
+  </div>
+
+  <div class="col">
+    <!-- 1. Message -->
+    <section class="card">
+      <div class="card-h"><div class="title"><div class="step">1</div><div><h2>Redacta el mensaje</h2><p>Asunto, texto e imagen del correo</p></div></div></div>
+      <div class="card-b">
+        <label for="subject">Asunto</label>
+        <input type="text" id="subject" placeholder="Ej: Hola {{nombre}}, tenemos novedades para ti">
+
+        <span class="label">Mensaje</span>
+        <div class="editor">
+          <div class="toolbar" id="toolbar">
+            <select data-cmd="formatBlock" title="Estilo de párrafo">
+              <option value="div">Normal</option>
+              <option value="h1">Título 1</option>
+              <option value="h2">Título 2</option>
+              <option value="h3">Título 3</option>
+              <option value="blockquote">Cita</option>
+            </select>
+            <select data-cmd="fontSize" title="Tamaño de letra" style="width:80px">
+              <option value="" disabled selected hidden>Tamaño</option>
+              <option value="2">Pequeño</option>
+              <option value="3">Normal</option>
+              <option value="4">Mediano</option>
+              <option value="5">Grande</option>
+              <option value="6">Muy grande</option>
+            </select>
+            <span class="sep"></span>
+            <button data-cmd="bold" title="Negrita (Ctrl+B)"><svg><use href="#i-bold"/></svg></button>
+            <button data-cmd="italic" title="Cursiva (Ctrl+I)"><svg><use href="#i-italic"/></svg></button>
+            <button data-cmd="underline" title="Subrayado (Ctrl+U)"><svg><use href="#i-underline"/></svg></button>
+            <button data-cmd="strikeThrough" title="Tachado"><svg><use href="#i-strike"/></svg></button>
+            <label class="color" title="Color de letra">A<i id="fgSwatch" style="background:#dc2626"></i><input type="color" data-cmd="foreColor" value="#dc2626"></label>
+            <label class="color" title="Resaltado"><svg style="width:16px;height:16px"><use href="#i-marker"/></svg><i id="bgSwatch" style="background:#fde047"></i><input type="color" data-cmd="hiliteColor" value="#fde047"></label>
+            <span class="sep"></span>
+            <button data-cmd="justifyLeft" title="Alinear a la izquierda"><svg><use href="#i-al-left"/></svg></button>
+            <button data-cmd="justifyCenter" title="Centrar"><svg><use href="#i-al-center"/></svg></button>
+            <button data-cmd="justifyRight" title="Alinear a la derecha"><svg><use href="#i-al-right"/></svg></button>
+            <button data-cmd="justifyFull" title="Justificar"><svg><use href="#i-al-justify"/></svg></button>
+            <span class="sep"></span>
+            <button data-cmd="insertUnorderedList" title="Lista con viñetas"><svg><use href="#i-ul"/></svg></button>
+            <button data-cmd="insertOrderedList" title="Lista numerada"><svg><use href="#i-ol"/></svg></button>
+            <button data-cmd="createLink" title="Insertar enlace"><svg><use href="#i-link"/></svg></button>
+            <button data-cmd="insertHorizontalRule" title="Línea separadora"><svg><use href="#i-hr"/></svg></button>
+            <span class="sep"></span>
+            <button data-cmd="removeFormat" title="Quitar formato"><svg><use href="#i-clear"/></svg></button>
+            <button data-cmd="undo" title="Deshacer (Ctrl+Z)"><svg><use href="#i-undo"/></svg></button>
+            <button data-cmd="redo" title="Rehacer (Ctrl+Y)"><svg><use href="#i-redo"/></svg></button>
+          </div>
+          <div class="content is-empty" id="message" contenteditable="true" data-placeholder="Hola {{nombre}},&#10;&#10;Escribe aquí tu mensaje…"></div>
+        </div>
+        <div class="vars">
+          <span class="hint" style="margin:0">Insertar:</span>
+          <span class="var" data-ins="{{nombre}}">{{nombre}}</span>
+          <span class="var" data-ins="{{nombre|cliente}}">{{nombre|cliente}}</span>
+          <span class="var" data-ins="{{email}}">{{email}}</span>
+        </div>
+        <div class="hint"><code>{{nombre|cliente}}</code> usa "cliente" cuando el destinatario no tiene nombre.</div>
+
+        <label>Imagen</label>
+        <div class="drop" id="imgDrop">
+          <input type="file" id="imgInput" accept="image/*">
+          <div class="ico"><svg><use href="#i-img"/></svg></div>
+          <div><b>Sube una imagen</b> o arrástrala aquí</div>
+          <small>PNG, JPG o GIF · máx. 10 MB</small>
+        </div>
+        <div class="img-prev" id="imgPreview">
+          <img id="imgTag" alt="Vista previa">
+          <div class="meta"><div id="imgName"></div><span id="imgSize"></span></div>
+          <button class="ghost sm" id="imgRemove"><svg style="width:14px;height:14px"><use href="#i-trash"/></svg> Quitar</button>
+        </div>
+
+        <span class="label">Ubicación de la imagen</span>
+        <div class="seg">
+          <input type="radio" name="imagePosition" id="posBottom" value="bottom" checked><label for="posBottom"><svg><use href="#i-down"/></svg> Debajo del texto</label>
+          <input type="radio" name="imagePosition" id="posTop" value="top"><label for="posTop"><svg><use href="#i-up"/></svg> Encima del texto</label>
+          <input type="radio" name="imagePosition" id="posAtt" value="attachment"><label for="posAtt"><svg><use href="#i-clip"/></svg> Como adjunto</label>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Recipients -->
+    <section class="card">
+      <div class="card-h"><div class="title"><div class="step">2</div><div><h2>Agrega destinatarios</h2><p>Manualmente o desde un archivo Excel / CSV</p></div></div></div>
+      <div class="card-b">
+        <div class="tabs">
+          <button class="active" data-tab="tabManual"><svg style="width:15px;height:15px"><use href="#i-users"/></svg> Manual</button>
+          <button data-tab="tabExcel"><svg style="width:15px;height:15px"><use href="#i-file"/></svg> Excel / CSV</button>
+        </div>
+
+        <div class="tab active" id="tabManual">
+          <div class="row">
+            <input type="email" id="manEmail" placeholder="correo@ejemplo.com">
+            <input type="text" id="manName" placeholder="Nombre (opcional)">
+            <button class="primary" id="btnAdd">Agregar</button>
+          </div>
+          <label for="bulk">O pega una lista</label>
+          <textarea id="bulk" style="min-height:90px" placeholder="ana@ejemplo.com, Ana&#10;Luis, luis@ejemplo.com&#10;Marta <marta@ejemplo.com>"></textarea>
+          <div class="row" style="justify-content:space-between;margin-top:8px">
+            <span class="hint" style="margin:0">Uno por línea, con el nombre antes o después del correo.</span>
+            <button id="btnBulk">Agregar lista</button>
+          </div>
+        </div>
+
+        <div class="tab" id="tabExcel">
+          <div class="drop" id="xlsDrop">
+            <input type="file" id="xlsInput" accept=".xlsx,.csv,.txt">
+            <div class="ico"><svg><use href="#i-file"/></svg></div>
+            <div><b>Sube tu archivo</b> o arrástralo aquí</div>
+            <small>.xlsx o .csv · columnas <code>email</code>/<code>correo</code> y <code>nombre</code></small>
+          </div>
+          <div class="hint">Si no hay encabezados, se buscan correos en todas las celdas y se toma como nombre el texto de la misma fila.</div>
+        </div>
+
+        <div class="msg" id="recMsg"></div>
+
+        <div class="list-h">
+          <h3>Lista <span class="pill" id="recCount">0</span><span class="pill warn" id="recNoName" style="display:none"></span></h3>
+          <div class="row">
+            <div class="search"><svg><use href="#i-search"/></svg><input type="search" id="recSearch" placeholder="Buscar…"></div>
+            <button class="danger sm" id="btnClear"><svg style="width:14px;height:14px"><use href="#i-trash"/></svg> Vaciar</button>
+          </div>
+        </div>
+        <div class="list">
+          <table>
+            <thead><tr><th>Correo</th><th>Nombre <span style="text-transform:none;font-weight:400;letter-spacing:0">(clic para editar)</span></th><th></th></tr></thead>
+            <tbody id="recBody"></tbody>
+          </table>
+          <div class="empty" id="recEmpty"><svg><use href="#i-users"/></svg>Todavía no hay destinatarios</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Results -->
+    <section class="card" id="jobCard">
+      <div class="card-h"><div class="title"><div class="step"><svg style="width:15px;height:15px"><use href="#i-send"/></svg></div><div><h2>Resultado del envío</h2><p id="sState">—</p></div></div>
+        <button class="sm" id="btnRetry" style="display:none"><svg style="width:14px;height:14px"><use href="#i-retry"/></svg> Reintentar fallidos</button></div>
+      <div class="card-b">
+        <div class="list" style="max-height:420px">
+          <table>
+            <thead><tr><th>Destinatario</th><th>Estado</th><th>Detalle</th></tr></thead>
+            <tbody id="jobBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Sidebar -->
+  <aside class="col side">
+    <section class="card">
+      <div class="card-h">
+        <div class="title"><div class="step"><svg style="width:15px;height:15px"><use href="#i-mail"/></svg></div><div><h2>Vista previa</h2><p id="prevWho">Así lo verá el destinatario</p></div></div>
+        <div class="prev-nav" id="prevNav" style="display:none">
+          <button class="ghost sm" id="prevPrev" title="Anterior"><svg style="width:14px;height:14px"><use href="#i-left"/></svg></button>
+          <span id="prevIdx"></span>
+          <button class="ghost sm" id="prevNext" title="Siguiente"><svg style="width:14px;height:14px"><use href="#i-right"/></svg></button>
+        </div>
+      </div>
+      <div class="card-b">
+        <div class="mail">
+          <div class="mail-top">
+            <div class="subj" id="pvSubject"></div>
+            <div class="from">
+              <div class="avatar" id="pvAvatar">W</div>
+              <div style="min-width:0"><b id="pvFrom">—</b><br><span>para <span id="pvTo">destinatario</span></span></div>
+            </div>
+          </div>
+          <div class="mail-body" id="pvBody"></div>
+          <div class="attach" id="pvAttach"><img id="pvAttImg" alt=""><span id="pvAttName"></span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><div class="title"><div class="step">3</div><div><h2>Enviar</h2><p id="sendHint">Agrega destinatarios para comenzar</p></div></div></div>
+      <div class="card-b">
+        <div class="tiles">
+          <div class="tile"><span>Total</span><b id="sTotal">0</b></div>
+          <div class="tile ok"><span>Enviados</span><b id="sSent">0</b></div>
+          <div class="tile err"><span>Errores</span><b id="sFail">0</b></div>
+        </div>
+        <div id="jobBox" style="display:none">
+          <div class="progress"><div id="bar"></div></div>
+          <div class="prog-meta"><span id="pPct">0%</span><span id="pEta"></span></div>
+        </div>
+        <button class="primary big" id="btnSend"><svg><use href="#i-send"/></svg> <span id="btnSendText">Enviar correos</span></button>
+        <button class="danger big" id="btnCancel" style="display:none;margin-top:8px"><svg><use href="#i-stop"/></svg> Detener envío</button>
+        <div class="msg" id="sendMsg"></div>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const EMAIL_RE = /^[^\s@<>()[\],;:"]+@[^\s@<>()[\],;:"]+\.[^\s@<>()[\],;:"]{2,}$/;
+const COLORS = ['#6366f1', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#06b6d4', '#3b82f6', '#ef4444'];
+let recipients = JSON.parse(localStorage.getItem('recipients') || '[]');
+let imageFile = null, imageUrl = null;
+let currentJob = null, lastJobData = null;
+let delayMs = 1500;
+let fromInfo = { name: '', address: '' };
+let prevIndex = 0;
+
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text != null) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function avatar(text) {
+  const t = (text || '?').trim();
+  const a = el('div', t.charAt(0).toUpperCase(), 'avatar');
+  let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  a.style.background = COLORS[h % COLORS.length];
+  return a;
+}
+function showMsg(id, text, ok) {
+  const m = $(id);
+  m.textContent = text;
+  m.className = 'msg ' + (ok ? 'ok' : 'err');
+  clearTimeout(m._t);
+  m._t = setTimeout(() => (m.className = 'msg'), 7000);
+}
+const imagePosition = () => document.querySelector('input[name=imagePosition]:checked').value;
+const fmtTime = (ms) => { const s = Math.ceil(ms / 1000); return s >= 60 ? `~${Math.ceil(s / 60)} min` : `~${s} s`; };
+const fmtSize = (b) => (b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.ceil(b / 1024) + ' KB');
+
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+function personalize(text, r, escape = false) {
+  const v = (s) => (escape ? escapeHtml(s) : s);
+  return text
+    .replace(/\{\{\s*nombre\s*(?:\|([^}]*))?\}\}/gi, (_, def) => v(r.nombre || (def ?? '').trim()))
+    .replace(/\{\{\s*email\s*\}\}/gi, v(r.email));
+}
+
+// Basic cleanup of the editor HTML (the server sanitizes it again before sending)
+const ALLOWED = new Set(['P', 'DIV', 'BR', 'SPAN', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'FONT',
+  'H1', 'H2', 'H3', 'UL', 'OL', 'LI', 'A', 'BLOCKQUOTE', 'HR']);
+function cleanHtml(html) {
+  const doc = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html');
+  const root = doc.body.firstChild;
+  (function walk(node) {
+    for (const child of [...node.childNodes]) {
+      if (child.nodeType === Node.COMMENT_NODE) { child.remove(); continue; }
+      if (child.nodeType !== Node.ELEMENT_NODE) continue;
+      if (!ALLOWED.has(child.tagName)) {
+        if (['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'IMG', 'SVG', 'META', 'LINK'].includes(child.tagName)) child.remove();
+        else { walk(child); child.replaceWith(...child.childNodes); }
+        continue;
+      }
+      for (const a of [...child.attributes]) {
+        const keep = ['style', 'align'].includes(a.name) || (child.tagName === 'A' && a.name === 'href') ||
+          (child.tagName === 'FONT' && ['color', 'size', 'face'].includes(a.name));
+        if (!keep || /javascript:/i.test(a.value)) child.removeAttribute(a.name);
+      }
+      walk(child);
+    }
+  })(root);
+  return root.innerHTML;
+}
+
+// ---------- Editor ----------
+const editor = $('message');
+let savedRange = null;
+document.execCommand('defaultParagraphSeparator', false, 'div');
+
+const editorHtml = () => (editor.innerText.trim() ? cleanHtml(editor.innerHTML) : '');
+function editorChanged() {
+  editor.classList.toggle('is-empty', !editor.innerText.trim() && !editor.querySelector('hr,li'));
+  localStorage.setItem('draft', JSON.stringify({ subject: $('subject').value, message: editor.innerHTML }));
+  updatePreview();
+}
+function saveRange() {
+  const sel = getSelection();
+  if (sel.rangeCount && editor.contains(sel.anchorNode)) savedRange = sel.getRangeAt(0).cloneRange();
+}
+function restoreRange() {
+  editor.focus();
+  if (savedRange) { const sel = getSelection(); sel.removeAllRanges(); sel.addRange(savedRange); }
+}
+function exec(cmd, val = null) {
+  restoreRange();
+  document.execCommand('styleWithCSS', false, !['formatBlock', 'insertHorizontalRule'].includes(cmd));
+  if (cmd === 'hiliteColor' && !document.queryCommandSupported('hiliteColor')) cmd = 'backColor';
+  document.execCommand(cmd, false, val);
+  saveRange();
+  editorChanged();
+  updateToolbar();
+}
+function updateToolbar() {
+  document.querySelectorAll('#toolbar button[data-cmd]').forEach((b) => {
+    try { b.classList.toggle('on', document.queryCommandState(b.dataset.cmd)); } catch {}
+  });
+  const block = (document.queryCommandValue('formatBlock') || 'div').toLowerCase();
+  const sel = document.querySelector('#toolbar select[data-cmd=formatBlock]');
+  sel.value = ['h1', 'h2', 'h3', 'blockquote'].includes(block) ? block : 'div';
+}
+
+document.querySelectorAll('#toolbar button[data-cmd]').forEach((b) => {
+  b.onmousedown = (e) => e.preventDefault(); // keep the editor selection
+  b.onclick = () => {
+    const cmd = b.dataset.cmd;
+    if (cmd === 'createLink') {
+      saveRange();
+      const sel = getSelection();
+      const existing = sel.anchorNode?.parentElement?.closest('a');
+      let url = prompt('Dirección del enlace (deja vacío para quitarlo):', existing?.getAttribute('href') || 'https://');
+      if (url === null) return;
+      url = url.trim();
+      if (!url || url === 'https://') return exec('unlink');
+      if (!/^(https?:|mailto:|tel:)/i.test(url)) url = (url.includes('@') ? 'mailto:' : 'https://') + url;
+      if (sel.isCollapsed && !existing) {
+        restoreRange();
+        document.execCommand('insertHTML', false, `<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`);
+        return editorChanged();
+      }
+      return exec('createLink', url);
+    }
+    exec(cmd);
+  };
+});
+document.querySelectorAll('#toolbar select[data-cmd]').forEach((s) => {
+  s.onmousedown = () => saveRange();
+  s.onchange = () => {
+    const v = s.dataset.cmd === 'formatBlock' ? `<${s.value}>` : s.value;
+    exec(s.dataset.cmd, v);
+    if (s.dataset.cmd === 'fontSize') s.selectedIndex = 0;
+  };
+});
+document.querySelectorAll('#toolbar input[type=color]').forEach((c) => {
+  c.onmousedown = c.onfocus = () => saveRange();
+  c.oninput = () => {
+    $(c.dataset.cmd === 'foreColor' ? 'fgSwatch' : 'bgSwatch').style.background = c.value;
+    exec(c.dataset.cmd, c.value);
+  };
+});
+editor.addEventListener('input', editorChanged);
+editor.addEventListener('keyup', () => { saveRange(); updateToolbar(); });
+editor.addEventListener('mouseup', () => { saveRange(); updateToolbar(); });
+editor.addEventListener('blur', saveRange);
+// On paste, keep formatting but clean it (drop Word / web page cruft)
+editor.addEventListener('paste', (e) => {
+  const html = e.clipboardData.getData('text/html');
+  if (!html) return;
+  e.preventDefault();
+  const body = html.replace(/^[\s\S]*<body[^>]*>|<\/body>[\s\S]*$/gi, '');
+  document.execCommand('insertHTML', false, cleanHtml(body).replace(/\s(class|id)="[^"]*"/g, ''));
+});
+
+// ---------- SMTP ----------
+async function loadConfig() {
+  const cfg = await fetch('/api/config').then((r) => r.json());
+  delayMs = cfg.delayMs;
+  const m = cfg.from.match(/^(.*)<(.+)>$/);
+  fromInfo = m ? { name: m[1].trim(), address: m[2].trim() } : { name: '', address: cfg.from };
+  if (cfg.testMode) {
+    $('testBanner').style.display = 'flex';
+    $('smtpDot').className = 'dot warn';
+    $('smtpText').textContent = 'Modo prueba';
+  } else {
+    $('smtpText').replaceChildren(el('b', fromInfo.address), document.createTextNode(' · ' + cfg.host));
+    verify(false);
+  }
+}
+async function verify(notify = true) {
+  $('smtpDot').className = 'dot';
+  const r = await fetch('/api/verify').then((r) => r.json()).catch((e) => ({ ok: false, error: e.message }));
+  $('smtpDot').className = 'dot ' + (r.testMode ? 'warn' : r.ok ? 'ok' : 'err');
+  if (notify) alert(r.ok ? (r.testMode ? 'Modo prueba: no hay SMTP configurado.' : 'Conexión SMTP correcta ✔') : 'Error de conexión SMTP:\n' + r.error);
+}
+$('btnVerify').onclick = () => verify(true);
+
+// ---------- Variables ----------
+let lastField = editor;
+['subject', 'message'].forEach((id) => $(id).addEventListener('focus', () => (lastField = $(id))));
+document.querySelectorAll('.var').forEach((v) => {
+  v.onmousedown = (e) => e.preventDefault();
+  v.onclick = () => {
+    const ins = v.dataset.ins;
+    if (lastField === editor) {
+      restoreRange();
+      document.execCommand('insertText', false, ins);
+      saveRange();
+      return editorChanged();
+    }
+    const f = lastField;
+    const s = f.selectionStart ?? f.value.length, e = f.selectionEnd ?? f.value.length;
+    f.value = f.value.slice(0, s) + ins + f.value.slice(e);
+    f.focus();
+    f.selectionStart = f.selectionEnd = s + ins.length;
+    editorChanged();
+  };
+});
+
+// ---------- Image ----------
+function setImage(file) {
+  if (!file) return;
+  if (!file.type.startsWith('image/')) return alert('El archivo debe ser una imagen');
+  if (file.size > 10 * 1024 * 1024) return alert('La imagen supera 10 MB');
+  imageFile = file;
+  if (imageUrl) URL.revokeObjectURL(imageUrl);
+  imageUrl = URL.createObjectURL(file);
+  $('imgTag').src = imageUrl;
+  $('imgName').textContent = file.name;
+  $('imgSize').textContent = fmtSize(file.size);
+  $('imgPreview').style.display = 'flex';
+  $('imgDrop').style.display = 'none';
+  updatePreview();
+}
+$('imgRemove').onclick = () => {
+  imageFile = null;
+  $('imgInput').value = '';
+  $('imgPreview').style.display = 'none';
+  $('imgDrop').style.display = 'block';
+  updatePreview();
+};
+setupDrop('imgDrop', 'imgInput', setImage);
+document.querySelectorAll('input[name=imagePosition]').forEach((r) => (r.onchange = updatePreview));
+
+function setupDrop(dropId, inputId, onFile) {
+  const drop = $(dropId), input = $(inputId);
+  drop.onclick = () => input.click();
+  input.onchange = () => onFile(input.files[0]);
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); onFile(e.dataTransfer.files[0]); };
+}
+
+// ---------- Preview ----------
+function updatePreview() {
+  const n = recipients.length;
+  if (prevIndex >= n) prevIndex = Math.max(0, n - 1);
+  const r = recipients[prevIndex] || { email: 'ana@ejemplo.com', nombre: 'Ana' };
+  const subject = personalize($('subject').value, r).trim();
+  const message = personalize(editorHtml(), r, true);
+
+  $('pvSubject').textContent = subject || '(sin asunto)';
+  $('pvSubject').style.color = subject ? '' : 'var(--subtle)';
+  $('pvFrom').textContent = fromInfo.name || fromInfo.address || 'Remitente';
+  $('pvAvatar').textContent = (fromInfo.name || fromInfo.address || 'R').charAt(0).toUpperCase();
+  $('pvTo').textContent = r.nombre ? `${r.nombre} <${r.email}>` : r.email;
+  $('prevWho').textContent = n ? `Con los datos de ${r.nombre || r.email}` : 'Ejemplo con un contacto ficticio';
+  $('prevNav').style.display = n > 1 ? 'flex' : 'none';
+  $('prevIdx').textContent = `${prevIndex + 1} / ${n}`;
+
+  const body = $('pvBody');
+  body.replaceChildren();
+  const pos = imagePosition();
+  const img = () => { const i = el('img'); i.src = imageUrl; return i; };
+  if (imageFile && pos === 'top') body.append(img());
+  const text = el('div');
+  if (message) {
+    text.innerHTML = message; // already passed through cleanHtml, and contact data is escaped
+  } else {
+    text.append(el('span', 'Tu mensaje aparecerá aquí…', 'ph'));
+  }
+  body.append(text);
+  if (imageFile && pos === 'bottom') body.append(img());
+
+  $('pvAttach').style.display = imageFile && pos === 'attachment' ? 'flex' : 'none';
+  if (imageFile) { $('pvAttImg').src = imageUrl; $('pvAttName').textContent = `${imageFile.name} · ${fmtSize(imageFile.size)}`; }
+}
+$('subject').addEventListener('input', editorChanged);
+$('prevPrev').onclick = () => { prevIndex = (prevIndex - 1 + recipients.length) % recipients.length; updatePreview(); };
+$('prevNext').onclick = () => { prevIndex = (prevIndex + 1) % recipients.length; updatePreview(); };
+
+// ---------- Recipients ----------
+document.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => {
+  document.querySelectorAll('.tabs button, .tab').forEach((x) => x.classList.remove('active'));
+  b.classList.add('active');
+  $(b.dataset.tab).classList.add('active');
+}));
+
+function addRecipients(list) {
+  const seen = new Set(recipients.map((r) => r.email.toLowerCase()));
+  let added = 0, dup = 0, bad = 0;
+  for (const r of list) {
+    const email = (r.email || '').trim();
+    if (!EMAIL_RE.test(email)) { bad++; continue; }
+    if (seen.has(email.toLowerCase())) { dup++; continue; }
+    seen.add(email.toLowerCase());
+    recipients.push({ email, nombre: (r.nombre || '').trim() });
+    added++;
+  }
+  render();
+  return { added, dup, bad };
+}
+
+function summary({ added, dup, bad }, extra = '') {
+  const parts = [`${added} agregado(s)`];
+  if (dup) parts.push(`${dup} repetido(s) omitido(s)`);
+  if (bad) parts.push(`${bad} inválido(s)`);
+  showMsg('recMsg', parts.join(' · ') + extra, added > 0);
+}
+
+function render() {
+  localStorage.setItem('recipients', JSON.stringify(recipients));
+  const q = $('recSearch').value.trim().toLowerCase();
+  const body = $('recBody');
+  body.replaceChildren();
+  let shown = 0;
+  recipients.forEach((r, i) => {
+    if (q && !r.email.toLowerCase().includes(q) && !r.nombre.toLowerCase().includes(q)) return;
+    shown++;
+    const tr = el('tr');
+    const who = el('td');
+    const w = el('div', null, 'who');
+    w.append(avatar(r.nombre || r.email), el('span', r.email, 'em'));
+    who.append(w);
+
+    const name = el('td', r.nombre || 'sin nombre', r.nombre ? 'name' : 'name missing');
+    name.contentEditable = 'plaintext-only';
+    name.title = 'Clic para editar el nombre';
+    name.onfocus = () => { if (!r.nombre) name.textContent = ''; };
+    name.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); name.blur(); } };
+    name.onblur = () => { r.nombre = name.textContent.trim(); render(); };
+
+    const td = el('td', null, 'x');
+    const b = el('button');
+    b.innerHTML = '<svg><use href="#i-x"/></svg>';
+    b.title = 'Quitar';
+    b.onclick = () => { recipients.splice(i, 1); render(); };
+    td.append(b);
+    tr.append(who, name, td);
+    body.append(tr);
+  });
+
+  const n = recipients.length;
+  const noName = recipients.filter((r) => !r.nombre).length;
+  $('recEmpty').style.display = shown ? 'none' : 'block';
+  $('recEmpty').lastChild.textContent = n ? 'Ningún destinatario coincide con la búsqueda' : 'Todavía no hay destinatarios';
+  $('recCount').textContent = n;
+  $('recNoName').style.display = noName ? 'inline' : 'none';
+  $('recNoName').textContent = `${noName} sin nombre`;
+  if (!currentJob || lastJobData?.done) {
+    $('sTotal').textContent = n;
+    $('btnSendText').textContent = n ? `Enviar a ${n} destinatario${n === 1 ? '' : 's'}` : 'Enviar correos';
+    $('sendHint').textContent = n ? `Tiempo estimado: ${fmtTime(n * delayMs)}` : 'Agrega destinatarios para comenzar';
+  }
+  updatePreview();
+}
+$('recSearch').addEventListener('input', render);
+
+$('btnAdd').onclick = () => {
+  const email = $('manEmail').value.trim();
+  if (!EMAIL_RE.test(email)) return showMsg('recMsg', 'Correo inválido', false);
+  summary(addRecipients([{ email, nombre: $('manName').value }]));
+  $('manEmail').value = ''; $('manName').value = ''; $('manEmail').focus();
+};
+$('manEmail').onkeydown = $('manName').onkeydown = (e) => { if (e.key === 'Enter') $('btnAdd').click(); };
+
+$('btnBulk').onclick = () => {
+  // Accepts "email, name", "name, email" and "Name <email>"
+  const list = $('bulk').value.split(/\r?\n/).filter((l) => l.trim()).map((l) => {
+    const parts = l.split(/[,;\t<>]/).map((p) => p.trim()).filter(Boolean);
+    const email = parts.find((p) => EMAIL_RE.test(p)) || parts[0] || '';
+    return { email, nombre: parts.filter((p) => p !== email).join(' ') };
+  });
+  summary(addRecipients(list));
+  $('bulk').value = '';
+};
+
+$('btnClear').onclick = () => {
+  if (recipients.length && confirm('¿Vaciar toda la lista de destinatarios?')) { recipients = []; render(); }
+};
+
+setupDrop('xlsDrop', 'xlsInput', async (file) => {
+  if (!file) return;
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const r = await fetch('/api/parse', { method: 'POST', body: fd });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error);
+    const res = addRecipients(data.recipients);
+    res.bad += data.invalid.length;
+    res.dup += data.duplicates;
+    summary(res, ` desde ${file.name}`);
+  } catch (e) {
+    showMsg('recMsg', 'Error leyendo el archivo: ' + e.message, false);
+  }
+  $('xlsInput').value = '';
+});
+
+// ---------- Sending ----------
+async function startSend(list) {
+  const subject = $('subject').value.trim();
+  const message = editorHtml();
+  if (!subject) return showMsg('sendMsg', 'Escribe un asunto', false);
+  if (!message && !imageFile) return showMsg('sendMsg', 'Escribe un mensaje o agrega una imagen', false);
+  if (!list.length) return showMsg('sendMsg', 'Agrega al menos un destinatario', false);
+  const usesName = /\{\{\s*nombre\s*\}\}/i.test(subject + message); // without fallback text
+  const noName = list.filter((r) => !r.nombre).length;
+  let question = `¿Enviar el correo a ${list.length} destinatario(s)?`;
+  if (usesName && noName) {
+    question = `⚠ ${noName} de ${list.length} destinatario(s) no tienen nombre, así que en su correo {{nombre}} quedará vacío.\n\n` +
+      `Puedes escribirles el nombre en la lista (clic sobre "sin nombre") o usar {{nombre|texto}}.\n\n` + question;
+  }
+  if (!confirm(question)) return;
+
+  const fd = new FormData();
+  fd.append('subject', subject);
+  fd.append('message', message);
+  fd.append('imagePosition', imagePosition());
+  fd.append('recipients', JSON.stringify(list));
+  if (imageFile) fd.append('image', imageFile);
+
+  $('btnSend').disabled = true;
+  try {
+    const r = await fetch('/api/send', { method: 'POST', body: fd });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error);
+    currentJob = data.jobId;
+    lastJobData = null;
+    $('jobBox').style.display = 'block';
+    $('jobCard').style.display = 'block';
+    $('btnCancel').style.display = 'flex';
+    $('btnRetry').style.display = 'none';
+    $('btnSend').querySelector('svg').classList.add('spin');
+    $('btnSendText').textContent = 'Enviando…';
+    poll();
+  } catch (e) {
+    showMsg('sendMsg', 'No se pudo iniciar el envío: ' + e.message, false);
+    $('btnSend').disabled = false;
+  }
+}
+
+$('btnSend').onclick = () => startSend(recipients);
+$('btnRetry').onclick = () => startSend(lastJobData.results.filter((r) => r.status === 'error').map(({ email, nombre }) => ({ email, nombre })));
+$('btnCancel').onclick = async () => {
+  if (currentJob && confirm('¿Detener el envío? Los correos pendientes no se enviarán.')) {
+    await fetch(`/api/jobs/${currentJob}/cancel`, { method: 'POST' });
+  }
+};
+
+async function poll() {
+  const job = await fetch(`/api/jobs/${currentJob}`).then((r) => r.json());
+  lastJobData = job;
+  const processed = job.sent + job.failed;
+  const pct = Math.round((processed / job.total) * 100);
+  $('bar').style.width = pct + '%';
+  $('pPct').textContent = `${processed} de ${job.total} · ${pct}%`;
+  $('pEta').textContent = job.done ? '' : `Quedan ${fmtTime((job.total - processed) * delayMs)}`;
+  $('sTotal').textContent = job.total;
+  $('sSent').textContent = job.sent;
+  $('sFail').textContent = job.failed;
+  $('sState').textContent = job.done
+    ? (job.cancelled ? 'Envío detenido' : 'Envío terminado') + (job.testMode ? ' · modo prueba' : '')
+    : 'Enviando correos…';
+
+  const body = $('jobBody');
+  body.replaceChildren();
+  for (const r of job.results) {
+    const tr = el('tr');
+    const who = el('td');
+    const w = el('div', null, 'who');
+    const txt = el('div');
+    txt.style.minWidth = '0';
+    txt.append(el('div', r.nombre || r.email, 'em'));
+    if (r.nombre) { const s = el('div', r.email, 'em'); s.style.cssText = 'font-size:12px;color:var(--muted-fg)'; txt.append(s); }
+    w.append(avatar(r.nombre || r.email), txt);
+    who.append(w);
+    const st = el('td');
+    st.append(el('span', r.status, 'badge b-' + r.status));
+    tr.append(who, st, el('td', r.error || '', 'err-text'));
+    body.append(tr);
+  }
+
+  if (job.done) {
+    $('btnSend').disabled = false;
+    $('btnSend').querySelector('svg').classList.remove('spin');
+    $('btnCancel').style.display = 'none';
+    $('btnRetry').style.display = job.failed ? 'flex' : 'none';
+    render();
+    showMsg('sendMsg', `${job.cancelled ? 'Envío detenido' : 'Listo'}: ${job.sent} enviado(s), ${job.failed} con error${job.testMode ? ' (modo prueba, no se envió nada real)' : ''}.`, job.failed === 0);
+  } else {
+    setTimeout(poll, 1000);
+  }
+}
+
+// Restore the saved draft (subject and message)
+try {
+  const draft = JSON.parse(localStorage.getItem('draft') || 'null');
+  if (draft) { $('subject').value = draft.subject || ''; editor.innerHTML = cleanHtml(draft.message || ''); }
+} catch {}
+editor.classList.toggle('is-empty', !editor.innerText.trim());
+
+loadConfig().then(render);
+</script>
+</body>
+</html>
